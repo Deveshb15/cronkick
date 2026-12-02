@@ -1,0 +1,11 @@
+{
+  "name": "cronkick",
+  "version": "0.1.0",
+  "description": "Cronkick from your terminal, for you and your coding agents: schedules, runs, Rescue, recipes, billing.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "cronkick": "bin/cronkick.js" },
+  "files": ["bin", "src", "README.md"],
+  "engines": { "node": ">=22" },
+  "homepage": "https://cronkick.xyz/docs/cli"
+}

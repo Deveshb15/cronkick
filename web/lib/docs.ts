@@ -19,6 +19,7 @@ export const DOCS = [
   ] },
   { group: 'Account', items: [
     { href: '/docs/plans', title: 'Plans and limits', description: 'What Free, Pro and Team include, how billing works, and what happens when you go over a limit.' },
+    { href: '/docs/cli', title: 'CLI and agents', description: 'Everything the dashboard does, from a terminal or a coding agent: log in once, then --json and exit codes.' },
     { href: '/docs/security', title: 'Permissions and security', description: 'What the GitHub App’s permissions allow, which calls Cronkick makes, what it stores, and how to stop it.' },
   ] },
 ];

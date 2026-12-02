@@ -9,8 +9,9 @@ import { billingEnabled } from '@/lib/billing';
 import { db } from '@/lib/db';
 import { accountHealth, billingOf, canBuy, installationsFor, rescueSettings, rescueWorkflows, type Billing } from '@/lib/data';
 import { manageReposUrl } from '@/lib/format';
+import { listTokens } from '@/lib/tokens';
 import { isPaid, paidPlanFor, PLANS } from '../../../../../src/plans.ts';
-import { openBillingPortal, saveAlertEmail, saveRescueMode, saveWorkflowRescue, startCheckout } from './actions';
+import { openBillingPortal, revokeCliToken, saveAlertEmail, saveRescueMode, saveWorkflowRescue, startCheckout } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,6 +45,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
   const used = (await accountHealth(db, [id], new Date())).get(id)!.schedules;
   const billing = await billingOf(db, id);
   const rescue = await rescueSettings(db, id);
+  const tokens = s.userId ? await listTokens(db, s.userId) : [];
   // Re-run once exists only while the server has re-runs switched on (RESCUE_RERUN, the same env file as the worker).
   const rerunOffered = process.env.RESCUE_RERUN === 'on';
   const rescueFlows = rerunOffered && isPaid(inst.plan) ? await rescueWorkflows(db, id) : [];
@@ -197,6 +199,26 @@ export default async function Settings({ params, searchParams }: { params: Promi
           </div>
           <ButtonLink target="_blank" rel="noreferrer" href={manageReposUrl(inst)}>Manage on GitHub ↗</ButtonLink>
         </div>
+      </section>
+
+      <section id="cli" className={`${card} scroll-mt-8`}>
+        <h2 className="text-base/7 font-semibold">CLI and agents</h2>
+        <p className="text-base/7 text-pretty text-zinc-400 sm:text-sm/6">
+          Run <code className="font-mono text-zinc-200">npx cronkick login</code> so you or your coding agent can do everything on this dashboard from a terminal. Tokens act as you on every account you can see. <Link href="/docs/cli" className="font-medium text-white underline decoration-white/30 hover:decoration-white">CLI docs</Link>
+        </p>
+        {tokens.length > 0 && (
+          <ul role="list" className="mt-4 divide-y divide-white/5 rounded-xl inset-ring inset-ring-white/10">
+            {tokens.map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-x-4 px-4 py-3">
+                <div className="min-w-0 text-base/6 sm:text-sm/6">
+                  <p className="font-medium break-words">{t.name} <span className="font-mono font-normal text-zinc-400">{t.prefix}…</span></p>
+                  <p className="text-sm/6 text-zinc-400 sm:text-[0.8125rem]/5">Created {day(new Date(t.createdAt))} · {t.lastUsedAt ? `last used ${day(new Date(t.lastUsedAt))}` : 'never used'}</p>
+                </div>
+                <form action={revokeCliToken.bind(null, id, t.id)}><Button type="submit" size="sm">Revoke</Button></form>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

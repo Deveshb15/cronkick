@@ -55,6 +55,7 @@ github.com → your avatar → **Settings → Developer settings → GitHub Apps
 | Homepage URL | `https://cronkick.xyz` |
 | Callback URL | `https://cronkick.xyz/callback` |
 | Expire user authorization tokens | on |
+| Enable Device Flow | on (the `cronkick` CLI logs in with it) |
 | Request user authorization (OAuth) during installation | off |
 | Webhook → Active | on |
 | Webhook URL | `https://cronkick.xyz/webhooks` |
@@ -116,6 +117,8 @@ doctl compute firewall create --name cronkick-fw --tag-names cronkick \
 ## 5. Secrets and first deploy
 
 On **each** droplet, write `/etc/cronkick/env` (root, mode 600), `/etc/cronkick/github-app.pem` (root:cronkick, 640) and `/etc/cronkick/do-ca.crt` (644). Same values on both. Note `doctl` masks passwords unless you pass `--show`.
+
+`TOKEN_ENC_KEY` (`openssl rand -base64 32`) encrypts the GitHub refresh tokens kept for CLI logins (`web/lib/tokens.ts`). Losing or changing it logs every CLI user out (their next call answers `reauth`), so keep it with `SESSION_SECRET`.
 
 ```bash
 ssh root@<ip> 'cat > /etc/cronkick/env && chmod 600 /etc/cronkick/env' < my-prod.env
