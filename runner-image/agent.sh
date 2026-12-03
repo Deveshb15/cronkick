@@ -26,7 +26,11 @@ jit=$(jq -r .jitconfig "$resp")
 
 # Heartbeat: CPU %, top processes and remote ports, for the worker's limit and mining checks.
 ( while sleep 30; do
-    cpu=$(top -bn2 -d1 | awk '/^%Cpu/ {v = 100 - $8} END {print int(v)}')
+    # Busy share of all CPU time over one second, from /proc/stat (top's text shifts columns at 100.0% idle).
+    read -r _ u1 n1 s1 i1 w1 q1 sq1 st1 _ < /proc/stat; sleep 1; read -r _ u2 n2 s2 i2 w2 q2 sq2 st2 _ < /proc/stat
+    total=$(( (u2 + n2 + s2 + i2 + w2 + q2 + sq2 + st2) - (u1 + n1 + s1 + i1 + w1 + q1 + sq1 + st1) ))
+    idle=$(( (i2 + w2) - (i1 + w1) ))
+    cpu=$(( total > 0 ? 100 * (total - idle) / total : 0 ))
     procs=$(ps -eo comm --sort=-%cpu --no-headers | head -10 | jq -R . | jq -sc .)
     ports=$(ss -Htn state established | awk '{n = split($4, a, ":"); print a[n]}' | sort -un | head -200 | jq -R 'tonumber? // empty' | jq -sc .)
     post heartbeat "{\"cpu\":${cpu:-0},\"procs\":$procs,\"ports\":$ports}" >/dev/null

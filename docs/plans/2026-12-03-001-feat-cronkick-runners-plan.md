@@ -141,7 +141,8 @@ Measured on the Cronkick DigitalOcean account.
 |---|---|---|
 | 4 vCPU price | `c-4` (dedicated, 8 GB) $0.125/h = $0.0021/min, 65% margin at $0.006. `s-4vcpu-8gb` (shared) $0.0012/min. | `doctl compute size list` |
 | Region | `c-4` is not sold in nyc3 (where Cronkick runs). Runners use nyc1. | `doctl` 422 "Size is not available in this region" |
-| Boot time | 61 s and 69 s from create call to code on the droplet answering (stock Ubuntu 24.04, 2 runs). | Timed with a user-data HTTP server |
+| Boot time | Stock Ubuntu 24.04: 61 s and 69 s. Our runner snapshot: 49 s and 53 s from create call to user data running; the agent was then polling. | Timed with a user-data HTTP server |
+| Runner image | Snapshot `257643514` (4 GB, nyc1) built by `runner-image/build.sh`. Checked on a droplet: agent active, Docker 29, Node 22, Python 3.12, runner files, passwordless sudo, zstd, cache credentials file mode 600. Heartbeat CPU reads 0 idle and 100 under load. | SSH into a droplet booted from it |
 | Droplet limit | 15 per account, 5 used by other droplets: 10 left. A raise is needed before paid concurrency of 20. | `doctl account get` |
 | Pool idle cost | About $90/month per waiting `c-4`. Start with a pool of 1. | Price × 730 h |
 | Database reach | The managed database trusts only the `cronkick` tag; runner droplets are tagged `cronkick-runner`. | `doctl databases firewalls list` |
