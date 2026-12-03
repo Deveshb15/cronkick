@@ -120,6 +120,7 @@ Copy [`.env.example`](.env.example) to `.env` and fill it in:
 | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | `openssl rand -base64 32`. Must be the same at build time and at run time, and on every server |
 | `RESEND_API_KEY`, `MAIL_FROM` | Optional. Email alerts via [Resend]; without a key, emails are logged instead |
 | `CONTACT_EMAIL` | Shown on the privacy and terms pages |
+| `DODO_PAYMENTS_ENVIRONMENT`, `DODO_PAYMENTS_API_KEY`, `DODO_WEBHOOK_SECRET`, `DODO_PRODUCT_*` | Optional. Paid plans via [Dodo Payments]; see [`deploy/README.md`](deploy/README.md#7-billing-dodo-payments) |
 | `RUNNERS=on` and `RUNNER_*`, `DODO_PRODUCT_RUNNER_MINUTES` | Optional. Hosted runners on DigitalOcean; see [`deploy/README.md`](deploy/README.md#9-runners) |
 | `PROBE_REPOS`, `PROBE_TOKEN` | Optional. Repositories for your own `/lateness` page; see [`probe/`](probe/README.md) |
 
@@ -184,3 +185,4 @@ Found a security problem? Please don't open an issue. See [SECURITY.md](SECURITY
 [MIT](LICENSE) © 2026 Devesh Bhimanpelli
 
 [Resend]: https://resend.com
+[Dodo Payments]: https://dodopayments.com

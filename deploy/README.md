@@ -182,9 +182,25 @@ The old release keeps planning but never moves the watermark, so without this th
     FROM slots WHERE first_attempt_at IS NOT NULL;
   ```
 
-## 7. Billing stub
+## 7. Billing: Dodo Payments
 
-Until Polar or Dodo is wired up:
+Production takes real payments: `DODO_PAYMENTS_ENVIRONMENT=live_mode` since 2026-12-03. Test mode has its own key, webhook and products, so switching modes means swapping all of them together.
+
+**Live products** (brand **Cronkick** `brnd_0NtHpYJDmTajZZQuhObUC`, so checkout and invoices name Cronkick; its statement descriptor is `DODOPAY_CRONKICK`; the primary brand carries the founder's legal name and Dodo can't rename it):
+
+| Env | Product | Price |
+|---|---|---|
+| `DODO_PRODUCT_PRO_MONTHLY` | `pdt_0NtHnns3S6jg7gDveR1D8` | $5 / month |
+| `DODO_PRODUCT_PRO_YEARLY` | `pdt_0NtHnntpk3h5lzdmyZmqw` | $50 / year |
+| `DODO_PRODUCT_TEAM_MONTHLY` | `pdt_0NtHnnvpd9veDFCyKnGWd` | $19 / month |
+| `DODO_PRODUCT_TEAM_YEARLY` | `pdt_0NtHnnxfhEs7MgiMxECQF` | $190 / year |
+| `DODO_PRODUCT_RUNNER_MINUTES` | `pdt_0NtHnnzQVBC99jLJAvv3O` (meter `mtr_0NtHnnqqdvkomRCpd6NxD`) | $0.012 / minute |
+
+Test mode: Pro `pdt_0NrnuVKhzXTEM0x9oNmPG` / `pdt_0NrnuVMNVcxa8FOXOPBwy`, Team `pdt_0NrnuVNnuh8UukPpFWr3X` / `pdt_0NrnuVOsNIOzHjfXPaBuw`, Runner minutes `pdt_0NtHMh2VVfKTlEP4gYb63` (meter `mtr_0NtHMgwGfq1j5k3sYKoNk`).
+
+**Webhook:** `https://cronkick.xyz/webhooks/dodo`, subscription, payment and payout events (live: `ep_3Mxv4cJrdhR0udk160Te9P6g12c`). Its signing secret → `DODO_WEBHOOK_SECRET`. A dashboard API key can create it (`POST /webhooks`, then `GET /webhooks/{id}/secret`); the API key itself only comes from the dashboard (Developer → API Keys).
+
+**Giving a plan by hand** (comps, support), without a subscription:
 
 ```bash
 ssh root@<ip> 'cd /opt/cronkick && set -a && . /etc/cronkick/env && sudo -E -u cronkick node_modules/.bin/tsx scripts/set-plan.ts acme pro'
@@ -210,10 +226,10 @@ Hosted runners on DigitalOcean droplets (plan: `docs/plans/2026-12-03-001-feat-c
 2. VPC for runners in atl1 (`doctl vpcs create --name cronkick-runners --region atl1`) → `RUNNER_VPC`.
 3. Image: `runner-image/build.sh <ssh-key-id>` prints a snapshot id (built in the runner region; else `doctl compute image-action transfer <id> --region atl1`) → `RUNNER_IMAGE`. Rebuild monthly for new runner versions.
 4. Spaces bucket for the dependency cache, in atl1 next to the runners (done: `cronkick-runner-cache`, key in `~/.config/cronkick/runner-spaces.env` on the laptop that created it) and a Spaces key → `RUNNER_SPACES_BUCKET`, `RUNNER_SPACES_KEY`, `RUNNER_SPACES_SECRET`.
-5. Dodo: a usage-based product "Runner minutes" with a meter on event `runner.minutes`, summing `minutes`, $0.012 per unit, **no free threshold** (Cronkick counts the 500 free minutes itself) → `DODO_PRODUCT_RUNNER_MINUTES`. (Done in test mode: meter `mtr_0NtHMgwGfq1j5k3sYKoNk`, product `pdt_0NtHMh2VVfKTlEP4gYb63`.)
+5. Dodo: a usage-based product "Runner minutes" with a meter on event `runner.minutes`, summing `minutes`, $0.012 per unit, **no free threshold** (Cronkick counts the 500 free minutes itself) → `DODO_PRODUCT_RUNNER_MINUTES`. (Done in both modes; ids in [§ 7](#7-billing-dodo-payments).)
 6. Ask DigitalOcean to raise the droplet limit (15 by default, 5 used by other droplets). `RUNNER_MAX` must stay below what's left.
 
-**Env** (`/etc/cronkick/env`, both servers): `RUNNERS=on`, `RUNNER_DO_TOKEN` (a token scoped to droplets), `RUNNER_IMAGE`, `RUNNER_SSH_KEY` (a key id; without one DigitalOcean emails a root password per droplet), `RUNNER_VPC`, optional `RUNNER_REGION` (atl1), `RUNNER_SIZE` (s5-8vcpu-16gb-50gb), `RUNNER_POOL` (droplets kept ready, default 1, about $145/month each), `RUNNER_MAX` (default 10), and the Spaces and Dodo values above.
+**Env** (`/etc/cronkick/env`, both servers): `RUNNERS=on`, `RUNNER_DO_TOKEN` (a token scoped to droplets), `RUNNER_IMAGE`, `RUNNER_SSH_KEY` (a key id; without one DigitalOcean emails a root password per droplet), optional `RUNNER_VPC` (blank: the region's default VPC), `RUNNER_REGION` (atl1), `RUNNER_SIZE` (s5-8vcpu-16gb-50gb), `RUNNER_POOL` (droplets kept ready, default 1, about $145/month each), `RUNNER_MAX` (default 10), and the Spaces and Dodo values above. Production since 2026-12-03: `RUNNER_POOL=0` (no idle droplet; a job waits about 60 s for one) and `RUNNER_MAX=8`.
 
 **Rollout order**
 1. Deploy the code with `RUNNERS` unset. The `workflow_job` handler and agent routes are live but nothing uses them.
