@@ -202,18 +202,18 @@ Nothing in the code is DigitalOcean-specific.
 
 Hosted runners on DigitalOcean droplets (plan: `docs/plans/2026-12-03-001-feat-cronkick-runners-plan.md`). Off until `RUNNERS=on`.
 
-**Where:** `c-4` (4 dedicated vCPU, 8 GB) in **nyc1**: `c-4` isn't sold in nyc3. Runner droplets are tagged `cronkick-runner`; the database only trusts the `cronkick` tag, so they can't reach it.
+**Where:** `s5-8vcpu-16gb-50gb` (8 vCPU AMD EPYC 9555P, 16 GB, $0.198/h) in **atl1**: `s5` is only sold in atl1, mem1, mkc1 and ric1. Measured 2026-12-03 on one private repo (npm ci + typecheck + redis build): 47 and 52 s against 109–164 s on GitHub's 2-vCPU runner. `c-4` (Intel Xeon 8358) was only 13% faster than GitHub, and 4-vCPU `s5` and premium AMD were no better. The snapshot needs a 50 GB disk at least, hence the `-50gb` size. Runner droplets are tagged `cronkick-runner`; the database only trusts the `cronkick` tag, so they can't reach it.
 
 **One-time setup**
 1. Firewall for runner droplets: no inbound, all outbound. (Done: `cronkick-runner-fw`.)
    `doctl compute tag create cronkick-runner && doctl compute firewall create --name cronkick-runner-fw --tag-names cronkick-runner --outbound-rules "protocol:tcp,ports:all,address:0.0.0.0/0 protocol:udp,ports:all,address:0.0.0.0/0 protocol:icmp,address:0.0.0.0/0"`
-2. VPC for runners in nyc1 (`doctl vpcs create --name cronkick-runners --region nyc1`) → `RUNNER_VPC`.
-3. Image: `runner-image/build.sh <ssh-key-id>` prints a snapshot id → `RUNNER_IMAGE`. Rebuild monthly for new runner versions.
-4. Spaces bucket for the dependency cache (nyc3) and a Spaces key → `RUNNER_SPACES_BUCKET`, `RUNNER_SPACES_KEY`, `RUNNER_SPACES_SECRET`.
-5. Dodo: a usage-based product "Runner minutes" with a meter on event `runner.minutes`, summing `minutes`, $0.006 per unit, **no free threshold** (Cronkick counts the 1,000 free minutes itself) → `DODO_PRODUCT_RUNNER_MINUTES`.
+2. VPC for runners in atl1 (`doctl vpcs create --name cronkick-runners --region atl1`) → `RUNNER_VPC`.
+3. Image: `runner-image/build.sh <ssh-key-id>` prints a snapshot id (built in the runner region; else `doctl compute image-action transfer <id> --region atl1`) → `RUNNER_IMAGE`. Rebuild monthly for new runner versions.
+4. Spaces bucket for the dependency cache, in atl1 next to the runners (done: `cronkick-runner-cache`, key in `~/.config/cronkick/runner-spaces.env` on the laptop that created it) and a Spaces key → `RUNNER_SPACES_BUCKET`, `RUNNER_SPACES_KEY`, `RUNNER_SPACES_SECRET`.
+5. Dodo: a usage-based product "Runner minutes" with a meter on event `runner.minutes`, summing `minutes`, $0.012 per unit, **no free threshold** (Cronkick counts the 500 free minutes itself) → `DODO_PRODUCT_RUNNER_MINUTES`. (Done in test mode: meter `mtr_0NtHMgwGfq1j5k3sYKoNk`, product `pdt_0NtHMh2VVfKTlEP4gYb63`.)
 6. Ask DigitalOcean to raise the droplet limit (15 by default, 5 used by other droplets). `RUNNER_MAX` must stay below what's left.
 
-**Env** (`/etc/cronkick/env`, both servers): `RUNNERS=on`, `RUNNER_DO_TOKEN` (a token scoped to droplets), `RUNNER_IMAGE`, `RUNNER_SSH_KEY` (a key id; without one DigitalOcean emails a root password per droplet), `RUNNER_VPC`, optional `RUNNER_REGION` (nyc1), `RUNNER_SIZE` (c-4), `RUNNER_POOL` (droplets kept ready, default 1, about $90/month each), `RUNNER_MAX` (default 10), and the Spaces and Dodo values above.
+**Env** (`/etc/cronkick/env`, both servers): `RUNNERS=on`, `RUNNER_DO_TOKEN` (a token scoped to droplets), `RUNNER_IMAGE`, `RUNNER_SSH_KEY` (a key id; without one DigitalOcean emails a root password per droplet), `RUNNER_VPC`, optional `RUNNER_REGION` (atl1), `RUNNER_SIZE` (s5-8vcpu-16gb-50gb), `RUNNER_POOL` (droplets kept ready, default 1, about $145/month each), `RUNNER_MAX` (default 10), and the Spaces and Dodo values above.
 
 **Rollout order**
 1. Deploy the code with `RUNNERS` unset. The `workflow_job` handler and agent routes are live but nothing uses them.

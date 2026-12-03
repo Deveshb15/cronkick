@@ -3,7 +3,7 @@
 # Usage: runner-image/build.sh [ssh-key-id]   (needs doctl logged in). Prints the snapshot id for RUNNER_IMAGE.
 set -euo pipefail
 cd "$(dirname "$0")"
-region=${RUNNER_REGION:-nyc1}; size=${RUNNER_SIZE:-c-4}; key=${1:?ssh key id}
+region=${RUNNER_REGION:-atl1}; size=${RUNNER_SIZE:-s5-8vcpu-16gb-50gb}; key=${1:?ssh key id}
 name="cronkick-runner-build-$(date +%Y%m%d%H%M)"
 # One user-data file: write the agent and its unit, then run setup.
 ud=$(mktemp)

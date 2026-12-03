@@ -29,9 +29,9 @@ Rescue and recipes
   recipes                             Agent workflows here and the recipe catalog
   recipe <slug> [--write]             Print a recipe's workflow file (or write it into .github/workflows)
 
-Runners (runs-on: cronkick-4vcpu)
+Runners (runs-on: cronkick-8vcpu)
   runners                             Access, minutes used and left, cost, recent jobs
-  runners checkout                    Add a card for minutes past the free 1,000
+  runners checkout                    Add a card for minutes past the free 500
   runners portal                      Runner billing: card, invoices, cancel
 
 Settings and billing

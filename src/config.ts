@@ -52,8 +52,8 @@ export function loadConfig() {
     // Runners stay off until RUNNERS=on; then the DigitalOcean token and the runner image are required.
     runners: process.env.RUNNERS === 'on' ? {
       droplets: {
-        token: need('RUNNER_DO_TOKEN'), image: need('RUNNER_IMAGE'), region: process.env.RUNNER_REGION ?? 'nyc1',
-        size: process.env.RUNNER_SIZE ?? 'c-4', vpc: process.env.RUNNER_VPC ?? '', tag: 'cronkick-runner',
+        token: need('RUNNER_DO_TOKEN'), image: need('RUNNER_IMAGE'), region: process.env.RUNNER_REGION ?? 'atl1',
+        size: process.env.RUNNER_SIZE ?? 's5-8vcpu-16gb-50gb', vpc: process.env.RUNNER_VPC ?? '', tag: 'cronkick-runner',
         // An SSH key id on every droplet: without one DigitalOcean emails a root password for each droplet created.
         sshKey: need('RUNNER_SSH_KEY'),
       },
@@ -61,8 +61,8 @@ export function loadConfig() {
     } : null,
     // The Runners dependency cache (DigitalOcean Spaces). Without it, cronkick/cache reports a miss and saves nothing.
     spaces: process.env.RUNNER_SPACES_KEY ? {
-      accessKey: need('RUNNER_SPACES_KEY'), secretKey: need('RUNNER_SPACES_SECRET'), region: process.env.RUNNER_SPACES_REGION ?? 'nyc3',
-      host: `${need('RUNNER_SPACES_BUCKET')}.${process.env.RUNNER_SPACES_REGION ?? 'nyc3'}.digitaloceanspaces.com`,
+      accessKey: need('RUNNER_SPACES_KEY'), secretKey: need('RUNNER_SPACES_SECRET'), region: process.env.RUNNER_SPACES_REGION ?? 'atl1',
+      host: `${need('RUNNER_SPACES_BUCKET')}.${process.env.RUNNER_SPACES_REGION ?? 'atl1'}.digitaloceanspaces.com`,
     } : null,
     runnerProduct: process.env.DODO_PRODUCT_RUNNER_MINUTES ?? '',
     dodoApiKey: process.env.DODO_PAYMENTS_API_KEY ?? '',

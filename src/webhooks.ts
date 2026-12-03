@@ -58,7 +58,7 @@ export async function handleEvent(deps: Deps, event: string, p: any): Promise<vo
       // After linkRun, so a run it just matched to a slot is queued with that slot. Database only: no GitHub calls here.
       if (p.action === 'completed' && installationId && p.repository?.id) await onRunCompleted(deps.db, installationId, p.repository.id, p.workflow_run, deps.now());
       return;
-    case 'workflow_job': // Runners: only jobs with runs-on: cronkick-4vcpu
+    case 'workflow_job': // Runners: only jobs with runs-on: cronkick-8vcpu
       await onWorkflowJob(deps, p);
       return;
   }

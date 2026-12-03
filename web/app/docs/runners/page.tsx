@@ -7,7 +7,7 @@ export const metadata = docMeta('/docs/runners');
 export default function Runners() {
   return (
     <Doc href="/docs/runners">
-      <p>Cronkick Runners run your GitHub Actions jobs on 4 vCPU machines, twice the CPU of GitHub’s standard runner, with a cache kept next to them. They work on personal accounts as well as organizations, for public and private repositories.</p>
+      <p>Cronkick Runners run your GitHub Actions jobs on 8 vCPU machines (AMD EPYC, Zen 5), with a cache kept next to them. In our test, a job running npm ci, a typecheck and a C build took 47–52 seconds, against 109–164 seconds on GitHub’s standard runner for private repositories. They work on personal accounts as well as organizations, for public and private repositories.</p>
 
       <H2 id="switch">Switch a job</H2>
       <p>Change <code>runs-on:</code> and push. Nothing else in the workflow changes.</p>

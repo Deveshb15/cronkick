@@ -57,7 +57,7 @@ export default function Security() {
       <p><a href="/docs/runners">Runners</a> need one more permission, which you accept separately: <strong>Administration: read and write</strong>. GitHub requires it to register a self-hosted runner on a repository. Without it, everything above keeps working and Runners waits.</p>
       <p>GitHub grants it as a whole. In the repositories you selected it also allows changing settings, branch protection, webhooks, deploy keys and collaborators, and archiving or deleting the repository. Cronkick uses it for exactly two calls:</p>
       <Terms rows={[
-        [<code key="r1">POST /repos/…/actions/runners/generate-jitconfig</code>, 'Register a one-job runner for a job with runs-on: cronkick-4vcpu. It runs one job and is removed.'],
+        [<code key="r1">POST /repos/…/actions/runners/generate-jitconfig</code>, 'Register a one-job runner for a job with runs-on: cronkick-8vcpu. It runs one job and is removed.'],
         [<code key="r2">DELETE /repos/…/actions/runners/…</code>, 'Remove a runner registration that never got a job.'],
       ]} />
       <p>Runners also use <code>POST /repos/…/actions/runs/…/cancel</code> (Actions: write) to stop a job past its time limit, and <code>GET /repos/…/actions/jobs/…</code> to close a job whose webhook was lost. Jobs come to Cronkick from GitHub’s <code>workflow_job</code> webhook.</p>

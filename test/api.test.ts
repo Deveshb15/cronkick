@@ -1,3 +1,4 @@
+import { FREE_MINUTES } from '../src/runners/limits.ts';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import { handle, type ApiDeps } from '../web/lib/api.ts';
 import type { GitHubUser } from '../web/lib/github-user.ts';
@@ -151,8 +152,8 @@ test('runners: usage and jobs over the API match the data; access prompt and che
   const r = await call('GET', 'installations/1/runners', { token: t });
   expect(r.status).toBe(200);
   expect(r.json.data).toMatchObject({
-    label: 'cronkick-4vcpu', access: false, paid: false, approveUrl: 'https://github.com/organizations/acme/settings/installations/1',
-    month: { freeUsed: 12, freeLeft: 988, meteredMinutes: 0, cost: 0 }, limits: { concurrent: 2, minutes: 60 },
+    label: 'cronkick-8vcpu', access: false, paid: false, approveUrl: 'https://github.com/organizations/acme/settings/installations/1',
+    month: { freeUsed: 12, freeLeft: FREE_MINUTES - 12, meteredMinutes: 0, cost: 0 }, limits: { concurrent: 2, minutes: 60 },
   });
   expect(r.json.data.jobs.map((j: any) => [j.id, j.state])).toEqual([[1, 'completed'], [2, 'queued']]);
   expect((await call('GET', 'installations/2/runners', { token: t })).status).toBe(404); // not the caller's account

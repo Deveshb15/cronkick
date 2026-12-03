@@ -8,6 +8,7 @@ import { db } from '@/lib/db';
 import { installationsFor, runnerSummary, type RunnerJob } from '@/lib/data';
 import { manageReposUrl } from '@/lib/format';
 import { openRunnerPortal, startRunnerCheckout } from './actions';
+import { RUNNER_PRICE } from '../../../../../src/runners/limits.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,7 +55,7 @@ export default async function Runners({ params }: { params: Promise<{ installati
         <p className="text-[13px]/5 text-zinc-400">{inst.account_login}</p>
         <h1 className="text-2xl font-semibold tracking-tight text-balance">Runners</h1>
         <p className="text-base/7 text-pretty text-zinc-400 sm:text-sm/6">
-          Fast GitHub Actions runners: 4 vCPU, a fresh machine per job, caches kept close. Set <code className="text-zinc-200">runs-on: {r.label}</code>. Times in <Zone />. <Link href="/docs/runners" className={link}>How it works</Link>
+          Fast GitHub Actions runners: 8 vCPU, a fresh machine per job, caches kept close. Set <code className="text-zinc-200">runs-on: {r.label}</code>. Times in <Zone />. <Link href="/docs/runners" className={link}>How it works</Link>
         </p>
       </header>
 
@@ -76,7 +77,7 @@ export default async function Runners({ params }: { params: Promise<{ installati
         <div className="rounded-xl p-4 inset-ring inset-ring-white/10">
           <p className="text-[13px]/5 text-zinc-400">Paid minutes this month</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{m.meteredMinutes.toLocaleString()}<span className="text-sm font-normal text-zinc-400"> · ${m.cost.toFixed(2)}</span></p>
-          <p className="mt-2 text-sm/6 text-zinc-400">$0.006 a minute after the free ones.</p>
+          <p className="mt-2 text-sm/6 text-zinc-400">${RUNNER_PRICE} a minute after the free ones.</p>
         </div>
         <div className="rounded-xl p-4 inset-ring inset-ring-white/10">
           <p className="text-[13px]/5 text-zinc-400">Limits</p>

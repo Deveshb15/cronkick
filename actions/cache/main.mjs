@@ -5,7 +5,7 @@ const key = input('key');
 saveState('key', key);
 const a = agent();
 if (!a) {
-  console.log('::warning::Not on a Cronkick runner, so nothing was restored. Use runs-on: cronkick-4vcpu.');
+  console.log('::warning::Not on a Cronkick runner, so nothing was restored. Use runs-on: cronkick-8vcpu.');
   setOutput('cache-hit', 'false');
 } else {
   try {

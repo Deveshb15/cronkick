@@ -61,15 +61,15 @@ Plans and prices: [cronkick.xyz/docs/plans](https://cronkick.xyz/docs/plans).
 
 ## Runners
 
-Faster GitHub Actions jobs, on personal accounts as well as organizations: change `runs-on:` and the job runs on a fresh 4 vCPU machine, with a dependency cache kept next to it.
+Faster GitHub Actions jobs, on personal accounts as well as organizations: change `runs-on:` and the job runs on a fresh 8 vCPU machine (AMD EPYC, Zen 5), with a dependency cache kept next to it.
 
 ```yaml
 jobs:
   build:
-    runs-on: cronkick-4vcpu
+    runs-on: cronkick-8vcpu
 ```
 
-1,000 free minutes a month, then $0.006 a minute. Runners need the app's Administration permission (to register a one-job runner on a repo); everything else works without it. Docs: [cronkick.xyz/docs/runners](https://cronkick.xyz/docs/runners).
+500 free minutes a month, then $0.012 a minute. Runners need the app's Administration permission (to register a one-job runner on a repo); everything else works without it. Docs: [cronkick.xyz/docs/runners](https://cronkick.xyz/docs/runners).
 
 ## CLI and agents
 

@@ -4,7 +4,7 @@ export type UsageEvent = { event_id: string; customer_id: string; event_name: st
 /** Sends usage events to Dodo; throws on a non-2xx so they are retried. */
 export type Ingest = (events: UsageEvent[]) => Promise<void>;
 
-/** The Dodo meter's event name; the meter sums metadata.minutes at $0.006 each, with no free threshold (Cronkick counts free minutes). */
+/** The Dodo meter's event name; the meter sums metadata.minutes at $0.012 each, with no free threshold (Cronkick counts free minutes). */
 export const METER_EVENT = 'runner.minutes';
 
 export function dodoIngest(apiKey: string, live: boolean): Ingest {

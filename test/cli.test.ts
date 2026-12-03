@@ -142,7 +142,7 @@ test('device login: a denied login exits 3', async () => {
 test('runners: shows the access prompt, usage and why a job waits; checkout opens Dodo', async () => {
   routes['GET /api/v1/installations'] = () => [200, { data: one }];
   routes['GET /api/v1/installations/1/runners'] = () => [200, { data: {
-    label: 'cronkick-4vcpu', access: false, suspended: false, paid: false, approveUrl: 'https://github.com/settings/installations/1', running: 0,
+    label: 'cronkick-8vcpu', access: false, suspended: false, paid: false, approveUrl: 'https://github.com/settings/installations/1', running: 0,
     limits: { concurrent: 2, minutes: 60 }, month: { freeMinutes: 1000, freeUsed: 12, freeLeft: 988, meteredMinutes: 0, cost: 0 },
     jobs: [{ id: 2, repo: 'acme/app', name: 'test', state: 'queued', reason: 'Runner access not approved.', queuedAt: '2026-12-01T12:00:00Z', minutes: null }],
   } }];
