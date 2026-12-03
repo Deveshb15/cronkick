@@ -25,6 +25,9 @@ jobs:
 
       <H2 id="push">3. Push to the default branch</H2>
       <p>Cronkick reads the file within seconds. Open your <a href="/dashboard">dashboard</a>: the workflow shows up with its next scheduled time. The example above first runs at the next 03:00 UTC. If something in the workflow would break a dispatched run, it shows <strong>Needs a fix</strong> with the reason instead.</p>
+      <Callout title="Prefer the terminal, or an agent?">
+        <p>Run <code>npx cronkick login</code>, then <code>cronkick status</code>. The CLI can do everything the dashboard can, including adding repos and orgs. See <a href="/docs/cli">CLI and agents</a>.</p>
+      </Callout>
     </Doc>
   );
 }

@@ -12,6 +12,7 @@
   <a href="https://cronkick.xyz">Website</a> ·
   <a href="https://cronkick.xyz/docs">Docs</a> ·
   <a href="https://cronkick.xyz/lateness">Measured: GitHub vs Cronkick</a> ·
+  <a href="#cli-and-agents">CLI</a> ·
   <a href="#self-hosting">Self-hosting</a>
 </p>
 
@@ -56,6 +57,19 @@ Install the GitHub App from **[cronkick.xyz](https://cronkick.xyz)** and pick yo
 | Email alerts | — | yes |
 
 Plans and prices: [cronkick.xyz/docs/plans](https://cronkick.xyz/docs/plans).
+
+## CLI and agents
+
+Everything the dashboard does also works from the terminal, so coding agents (Claude Code, Codex, Cursor) can use Cronkick too:
+
+```bash
+npx cronkick login        # sign in with GitHub
+cronkick install --wait   # add a repo or org
+cronkick status           # every schedule and how it's doing
+cronkick runs nightly --json
+```
+
+Every command takes `--json` and returns exit codes an agent can act on. Full reference: [cronkick.xyz/docs/cli](https://cronkick.xyz/docs/cli).
 
 ## Self-hosting
 

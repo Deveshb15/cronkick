@@ -22,6 +22,7 @@ export default function Introduction() {
         { href: '/docs/marker', title: 'The marker', body: 'Cron syntax, time zones and several schedules.' },
         { href: '/docs/migrate', title: 'Moving from schedule:', body: 'Switch an existing workflow without double runs.' },
         { href: '/docs/statuses', title: 'Statuses', body: 'What each status on your dashboard means.' },
+        { href: '/docs/cli', title: 'CLI and agents', body: 'Everything the dashboard does, from your terminal or coding agent.' },
       ]} />
     </Doc>
   );
