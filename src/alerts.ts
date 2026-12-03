@@ -3,7 +3,7 @@ import type { Mail } from './mailer.ts';
 import { PLANS, type PlanName } from './plans.ts';
 import { emitPostHogWorkerLog, track } from './posthog.ts';
 
-async function recipient(deps: Deps, installationId: number): Promise<string | null> {
+export async function recipient(deps: Deps, installationId: number): Promise<string | null> {
   const { rows } = await deps.db.query('SELECT alert_email FROM installations WHERE id = $1', [installationId]);
   return rows[0]?.alert_email ?? null;
 }

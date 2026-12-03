@@ -25,6 +25,7 @@ const config: NextConfig = {
       { source: '/webhooks', destination: `${worker}/webhooks` },
       { source: '/webhooks/dodo', destination: `${worker}/webhooks/dodo` },
       { source: '/receipts', destination: `${worker}/receipts` },
+      { source: '/runners/agent/:path*', destination: `${worker}/runners/agent/:path*` },
       { source: '/healthz', destination: `${worker}/healthz` },
       { source: '/healthz/dispatch', destination: `${worker}/healthz/dispatch` },
       // PostHog proxy (see instrumentation-client.ts).

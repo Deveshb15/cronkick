@@ -1,0 +1,12 @@
+[Unit]
+Description=Cronkick runner agent
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/cronkick-agent
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

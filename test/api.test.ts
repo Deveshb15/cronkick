@@ -142,3 +142,22 @@ test('public recipe endpoint returns the file to save; unknown paths and methods
   expect((await call('GET', 'nope')).status).toBe(404);
   expect((await call('PATCH', 'me')).status).toBe(405);
 });
+
+test('runners: usage and jobs over the API match the data; access prompt and checkout rules hold (AE3)', async () => {
+  const t = await token();
+  await db.query(`INSERT INTO runner_jobs (id, installation_id, repo_id, repo_full_name, run_id, name, state, reason, queued_at, completed_at, minutes, free_minutes, metered_minutes)
+                  VALUES (1, 1, 10, 'acme/app', 5, 'build', 'completed', NULL, $1, $1, 12, 12, 0),
+                         (2, 1, 10, 'acme/app', 6, 'test', 'queued', 'Runner access not approved. Accept the new permission on GitHub.', $1, NULL, NULL, NULL, NULL)`, [now]);
+  const r = await call('GET', 'installations/1/runners', { token: t });
+  expect(r.status).toBe(200);
+  expect(r.json.data).toMatchObject({
+    label: 'cronkick-4vcpu', access: false, paid: false, approveUrl: 'https://github.com/organizations/acme/settings/installations/1',
+    month: { freeUsed: 12, freeLeft: 988, meteredMinutes: 0, cost: 0 }, limits: { concurrent: 2, minutes: 60 },
+  });
+  expect(r.json.data.jobs.map((j: any) => [j.id, j.state])).toEqual([[1, 'completed'], [2, 'queued']]);
+  expect((await call('GET', 'installations/2/runners', { token: t })).status).toBe(404); // not the caller's account
+
+  await db.query(`UPDATE installations SET runner_subscription_status = 'active' WHERE id = 1`);
+  expect((await call('POST', 'installations/1/runners/checkout', { token: t })).json.error.code).toBe('not_allowed');
+  expect((await call('POST', 'installations/1/runners/portal', { token: t })).json.error.code).toBe('no_customer');
+});

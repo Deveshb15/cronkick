@@ -14,6 +14,11 @@ import { collectProbes } from './probe/collector.ts';
 import { watchSchedules } from './schedule-watch.ts';
 import { webApp } from './web/app.ts';
 import { downgradeLapsed, dodoProducts } from './billing.ts';
+import { assignTick, limitsTick } from './runners/runners.ts';
+import { poolTick } from './runners/pool.ts';
+import { realDroplets } from './runners/do.ts';
+import { dodoIngest, sendUsage } from './runners/usage.ts';
+import { evictCache } from './runners/cache.ts';
 import { emitPostHogWorkerLog, shutdownPostHogWorkerLogs } from './posthog.ts';
 
 // Errors only (no tracing). Without SENTRY_DSN this is off and capture calls do nothing.
@@ -29,7 +34,7 @@ const db = createDb(cfg.databaseUrl);
 
 const gh = githubApp(cfg);
 const deps: Deps = { db, gh: realGitHub(gh), mailer: resendMailer(cfg.resendApiKey, cfg.mailFrom), now: () => new Date(), baseUrl: cfg.baseUrl, rescueRerun: cfg.rescueRerun };
-const app = webApp(deps, { webhookSecret: cfg.webhookSecret, billing: { secret: cfg.dodoWebhookSecret, products: dodoProducts() } });
+const app = webApp(deps, { webhookSecret: cfg.webhookSecret, billing: { secret: cfg.dodoWebhookSecret, products: dodoProducts(), runnerProduct: cfg.runnerProduct }, spaces: cfg.spaces });
 const server = serve({ fetch: app.fetch, port: cfg.port }, (i) => console.log(`cronkick listening on :${i.port}`));
 emitPostHogWorkerLog('worker started', { port: cfg.port });
 
@@ -92,6 +97,19 @@ const loops = [
     }
   }),
 ];
+if (cfg.runners) {
+  const runners = cfg.runners;
+  const droplets = realDroplets(runners.droplets);
+  // Assignment is quick and database-only; the pool and limits call DigitalOcean and GitHub, so they get their own loops.
+  loops.push(
+    loop('runners-assign', 1000, () => assignTick(deps)),
+    loop('runners-pool', 10_000, () => poolTick(deps, droplets, runners.pool)),
+    loop('runners-limits', 15_000, () => limitsTick(deps)),
+  );
+}
+const spaces = cfg.spaces;
+if (spaces) loops.push(loop('runners-cache', 10 * 60_000, () => evictCache(deps, spaces)));
+if (cfg.dodoApiKey) loops.push(loop('runners-usage', 60_000, () => sendUsage(deps, dodoIngest(cfg.dodoApiKey, cfg.dodoLive))));
 
 // Let in-flight dispatches finish so they aren't left as `unknown`.
 for (const sig of ['SIGTERM', 'SIGINT'] as const) {

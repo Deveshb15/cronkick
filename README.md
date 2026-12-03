@@ -12,6 +12,7 @@
   <a href="https://cronkick.xyz">Website</a> ·
   <a href="https://cronkick.xyz/docs">Docs</a> ·
   <a href="https://cronkick.xyz/lateness">Measured: GitHub vs Cronkick</a> ·
+  <a href="#runners">Runners</a> ·
   <a href="#cli-and-agents">CLI</a> ·
   <a href="#self-hosting">Self-hosting</a>
 </p>
@@ -57,6 +58,18 @@ Install the GitHub App from **[cronkick.xyz](https://cronkick.xyz)** and pick yo
 | Email alerts | — | yes |
 
 Plans and prices: [cronkick.xyz/docs/plans](https://cronkick.xyz/docs/plans).
+
+## Runners
+
+Faster GitHub Actions jobs, on personal accounts as well as organizations: change `runs-on:` and the job runs on a fresh 4 vCPU machine, with a dependency cache kept next to it.
+
+```yaml
+jobs:
+  build:
+    runs-on: cronkick-4vcpu
+```
+
+1,000 free minutes a month, then $0.006 a minute. Runners need the app's Administration permission (to register a one-job runner on a repo); everything else works without it. Docs: [cronkick.xyz/docs/runners](https://cronkick.xyz/docs/runners).
 
 ## CLI and agents
 
@@ -107,6 +120,7 @@ Copy [`.env.example`](.env.example) to `.env` and fill it in:
 | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | `openssl rand -base64 32`. Must be the same at build time and at run time, and on every server |
 | `RESEND_API_KEY`, `MAIL_FROM` | Optional. Email alerts via [Resend]; without a key, emails are logged instead |
 | `CONTACT_EMAIL` | Shown on the privacy and terms pages |
+| `RUNNERS=on` and `RUNNER_*`, `DODO_PRODUCT_RUNNER_MINUTES` | Optional. Hosted runners on DigitalOcean; see [`deploy/README.md`](deploy/README.md#9-runners) |
 | `PROBE_REPOS`, `PROBE_TOKEN` | Optional. Repositories for your own `/lateness` page; see [`probe/`](probe/README.md) |
 
 ### Run
@@ -151,6 +165,7 @@ Tests run against a real Postgres, not mocks.
 | `src/sync.ts`, `src/webhooks.ts`, `src/runs.ts` | Keep schedules in step with GitHub; link runs to planned slots |
 | `src/schedule-watch.ts` | What GitHub's own scheduler did for workflows not moved yet |
 | `src/plans.ts`, `src/alerts.ts` | Free/Pro limits; email alerts |
+| `src/runners/`, `runner-image/`, `actions/cache/` | Runners: jobs, droplet pool, minutes, cache; the droplet image and agent; the cache action |
 | `src/probe/`, `probe/` | The probe repositories behind `/lateness` |
 | `web/` | The site and dashboard (Next.js) |
 | `migrations/` | Plain SQL migrations, applied in order |

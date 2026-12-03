@@ -49,6 +49,24 @@ export function loadConfig() {
     dodoWebhookSecret: process.env.DODO_WEBHOOK_SECRET ?? '',
     // Rescue re-runs stay off everywhere until this is set; the web server reads it too, to offer the option.
     rescueRerun: process.env.RESCUE_RERUN === 'on',
+    // Runners stay off until RUNNERS=on; then the DigitalOcean token and the runner image are required.
+    runners: process.env.RUNNERS === 'on' ? {
+      droplets: {
+        token: need('RUNNER_DO_TOKEN'), image: need('RUNNER_IMAGE'), region: process.env.RUNNER_REGION ?? 'nyc1',
+        size: process.env.RUNNER_SIZE ?? 'c-4', vpc: process.env.RUNNER_VPC ?? '', tag: 'cronkick-runner',
+        // An SSH key id on every droplet: without one DigitalOcean emails a root password for each droplet created.
+        sshKey: need('RUNNER_SSH_KEY'),
+      },
+      pool: { size: Number(process.env.RUNNER_POOL ?? 1), max: Number(process.env.RUNNER_MAX ?? 10), baseUrl: need('BASE_URL') },
+    } : null,
+    // The Runners dependency cache (DigitalOcean Spaces). Without it, cronkick/cache reports a miss and saves nothing.
+    spaces: process.env.RUNNER_SPACES_KEY ? {
+      accessKey: need('RUNNER_SPACES_KEY'), secretKey: need('RUNNER_SPACES_SECRET'), region: process.env.RUNNER_SPACES_REGION ?? 'nyc3',
+      host: `${need('RUNNER_SPACES_BUCKET')}.${process.env.RUNNER_SPACES_REGION ?? 'nyc3'}.digitaloceanspaces.com`,
+    } : null,
+    runnerProduct: process.env.DODO_PRODUCT_RUNNER_MINUTES ?? '',
+    dodoApiKey: process.env.DODO_PAYMENTS_API_KEY ?? '',
+    dodoLive: process.env.DODO_PAYMENTS_ENVIRONMENT === 'live_mode',
   };
 }
 export type Config = ReturnType<typeof loadConfig>;

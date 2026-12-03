@@ -29,6 +29,11 @@ Rescue and recipes
   recipes                             Agent workflows here and the recipe catalog
   recipe <slug> [--write]             Print a recipe's workflow file (or write it into .github/workflows)
 
+Runners (runs-on: cronkick-4vcpu)
+  runners                             Access, minutes used and left, cost, recent jobs
+  runners checkout                    Add a card for minutes past the free 1,000
+  runners portal                      Runner billing: card, invoices, cancel
+
 Settings and billing
   settings                            Alert email, plan, usage
   settings alert-email <email>
@@ -265,6 +270,23 @@ export async function main(argv, io = { out: (s) => { process.stdout.write(`${s}
         } else if (!args[0]) {
           show((await api(cfg, 'GET', `installations/${o}/settings`)), (d) => `Plan ${d.plan}${d.billing.status ? ` · ${d.billing.status}` : ''}${d.billing.paidThrough ? ` · paid through ${ago(d.billing.paidThrough)}` : ''}${d.billing.canUpgrade ? '\nUpgrade: `cronkick upgrade`' : ''}`);
         } else throw usage(`Unknown: billing ${args[0]}`);
+        return EXIT.ok;
+      }
+      case 'runners': {
+        const o = await org();
+        if (args[0] === 'checkout' || args[0] === 'portal') {
+          const d = await api(cfg, 'POST', `installations/${o}/runners/${args[0]}`);
+          open(d.url);
+          show(d, () => (args[0] === 'checkout' ? 'Checkout opened; metered minutes start when it completes.' : 'Opened the runner billing portal.'));
+        } else if (!args[0]) {
+          show(await api(cfg, 'GET', `installations/${o}/runners`), (d) => [
+            d.suspended ? 'Runners are suspended for this account.' : !d.access ? `Runner access not approved. Accept it here: ${d.approveUrl}` : `Use runs-on: ${d.label}`,
+            `This month: ${d.month.freeUsed} of ${d.month.freeMinutes} free minutes used, ${d.month.meteredMinutes} paid minutes ($${d.month.cost.toFixed(2)})${d.paid ? '' : ' · add a card: `cronkick runners checkout`'}`,
+            `Limits: ${d.limits.concurrent} jobs at once, ${d.limits.minutes} min per job · running now: ${d.running}`,
+            '',
+            table(d.jobs, [['QUEUED', (j) => ago(j.queuedAt)], ['REPO', (j) => j.repo], ['JOB', (j) => j.name], ['STATE', (j) => j.state], ['MIN', (j) => j.minutes ?? ''], ['WHY WAITING', (j) => (j.state === 'queued' ? j.reason ?? '' : '')]]),
+          ].join('\n'));
+        } else throw usage(`Unknown: runners ${args[0]}`);
         return EXIT.ok;
       }
       case 'upgrade': {

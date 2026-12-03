@@ -9,7 +9,8 @@ import { afterChange, syncInstallation } from './sync.ts';
 type Paid = Exclude<PlanName, 'free'>;
 /** Dodo product id -> the plan it buys. Test and live mode have different ids, so they come from env. */
 export type Products = Record<string, Paid>;
-export type BillingConfig = { secret: string; products: Products };
+/** runnerProduct: the Dodo usage product for Runner minutes; its subscription is separate from the Pro/Team plan. */
+export type BillingConfig = { secret: string; products: Products; runnerProduct?: string };
 type Headers = Record<string, string | undefined>;
 
 export function dodoProducts(env = process.env): Products {
@@ -61,6 +62,7 @@ export async function handleDodoWebhook(deps: Deps, cfg: BillingConfig, h: Heade
     return { status: 200, text: 'ignored' };
   }
 
+  if (cfg.runnerProduct && sub.product_id === cfg.runnerProduct) return handleRunnerSubscription(deps, h, event, sub);
   const paid = cfg.products[sub.product_id];
   const at = new Date(event.timestamp ?? now);
   const paidThrough = sub.next_billing_date ? new Date(sub.next_billing_date) : null;
@@ -97,6 +99,30 @@ export async function handleDodoWebhook(deps: Deps, cfg: BillingConfig, h: Heade
     return plan !== inst.plan ? inst.id as number : null;
   });
   if (changed) await resync(deps, changed);
+  return { status: 200, text: 'ok' };
+}
+
+/** A Runner minutes subscription event: record the customer and status. Active or past_due means metered jobs may run. */
+async function handleRunnerSubscription(deps: Deps, h: Headers, event: any, sub: any): Promise<{ status: number; text: string }> {
+  const at = new Date(event.timestamp ?? deps.now());
+  await tx(deps.db, async (c) => {
+    const fresh = await c.query('INSERT INTO billing_events (webhook_id, type) VALUES ($1, $2) ON CONFLICT DO NOTHING', [h['webhook-id'], event.type]);
+    if (!fresh.rowCount) return;
+    const { rows: [inst] } = await c.query(
+      `SELECT id, runner_subscription_id, runner_billing_updated_at FROM installations
+        WHERE id = $1 OR runner_subscription_id = $2 ORDER BY (id = $1) DESC LIMIT 1 FOR UPDATE`,
+      [Number(sub.metadata?.installation_id) || 0, sub.subscription_id]);
+    if (!inst) {
+      Sentry.captureMessage('dodo webhook ignored: no installation for this runner subscription', { extra: { type: event.type, subscription: sub.subscription_id } });
+      return;
+    }
+    if (inst.runner_subscription_id && inst.runner_subscription_id !== sub.subscription_id && sub.status !== 'active') return;
+    if (inst.runner_billing_updated_at && inst.runner_billing_updated_at > at) return;
+    await c.query(
+      `UPDATE installations SET runner_customer_id = $2, runner_subscription_id = $3, runner_subscription_status = $4, runner_billing_updated_at = $5 WHERE id = $1`,
+      [inst.id, sub.customer?.customer_id ?? null, sub.subscription_id, sub.status, at]);
+    track('runner_subscription_updated', inst.id, { type: event.type, status: sub.status ?? null });
+  });
   return { status: 200, text: 'ok' };
 }
 

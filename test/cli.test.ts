@@ -138,3 +138,22 @@ test('device login: a denied login exits 3', async () => {
   routes['POST /login/oauth/access_token'] = () => [200, { error: 'access_denied' }];
   await expect(deviceLogin({ url, token: null }, { name: 't', say: () => {}, open: () => {}, github: url, pollScale: 0.001 })).rejects.toMatchObject({ exit: 3 });
 });
+
+test('runners: shows the access prompt, usage and why a job waits; checkout opens Dodo', async () => {
+  routes['GET /api/v1/installations'] = () => [200, { data: one }];
+  routes['GET /api/v1/installations/1/runners'] = () => [200, { data: {
+    label: 'cronkick-4vcpu', access: false, suspended: false, paid: false, approveUrl: 'https://github.com/settings/installations/1', running: 0,
+    limits: { concurrent: 2, minutes: 60 }, month: { freeMinutes: 1000, freeUsed: 12, freeLeft: 988, meteredMinutes: 0, cost: 0 },
+    jobs: [{ id: 2, repo: 'acme/app', name: 'test', state: 'queued', reason: 'Runner access not approved.', queuedAt: '2026-12-01T12:00:00Z', minutes: null }],
+  } }];
+  const r = await run(['runners'], { CRONKICK_TOKEN: 'ck_t' });
+  expect(r.code).toBe(0);
+  expect(r.out).toContain('Runner access not approved. Accept it here: https://github.com/settings/installations/1');
+  expect(r.out).toContain('12 of 1000 free minutes used');
+  expect(r.out).toContain('Runner access not approved.');
+
+  routes['POST /api/v1/installations/1/runners/checkout'] = () => [200, { data: { url: 'https://checkout.dodo/x' } }];
+  const c = await run(['runners', 'checkout', '--json'], { CRONKICK_TOKEN: 'ck_t' });
+  expect(JSON.parse(c.out)).toEqual({ url: 'https://checkout.dodo/x' });
+  expect((await run(['runners', 'nope'], { CRONKICK_TOKEN: 'ck_t' })).code).toBe(2);
+});

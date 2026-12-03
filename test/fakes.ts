@@ -70,6 +70,21 @@ export class FakeGitHub implements GitHub {
     return r;
   }
   async actionsIncident() { return this.incident; }
+  /** Runners. jitStatus: what generate-jitconfig answers (201 hands out a config). */
+  jitStatus = 201;
+  jitCalls: { repo: string; name: string; labels: string[] }[] = [];
+  deletedRunners: number[] = [];
+  cancelledRuns: number[] = [];
+  ghJobs = new Map<number, { status: string; startedAt: Date | null; completedAt: Date | null; runnerName: string | null }>();
+  async generateJitConfig(_: number, repo: string, name: string, labels: string[]) {
+    this.jitCalls.push({ repo, name, labels });
+    return this.jitStatus === 201 ? { status: 201, runnerId: 9000 + this.jitCalls.length, config: `jit-${name}` } : { status: this.jitStatus };
+  }
+  async deleteRunner(_: number, __: string, runnerId: number) { this.deletedRunners.push(runnerId); }
+  async cancelRun(_: number, __: string, runId: number) { this.cancelledRuns.push(runId); }
+  async getJob(_: number, __: string, jobId: number) {
+    return this.ghJobs.get(jobId) ?? { status: 'queued', startedAt: null, completedAt: null, runnerName: null };
+  }
   async dispatch(_: number, repo: string, workflowId: number, ref: string) {
     this.dispatches.push({ repo, workflowId, ref });
     if (this.delayMs) await new Promise((r) => setTimeout(r, this.delayMs));

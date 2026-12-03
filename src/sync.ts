@@ -9,10 +9,13 @@ import type { RepoInfo } from './github.ts';
 export async function upsertInstallation(deps: Deps, inst: { id: number; account: { login: string; type: string }; permissions?: Record<string, string> }) {
   // Checks: read lets Rescue read GitHub's own error text. A payload without permissions leaves it as it was.
   const checks = inst.permissions ? ['read', 'write'].includes(inst.permissions.checks) : null;
+  // Administration: write lets Runners register one-job runners on a repo. Without it, everything else works as before.
+  const runners = inst.permissions ? inst.permissions.administration === 'write' : null;
   await deps.db.query(
-    `INSERT INTO installations (id, account_login, account_type, checks_read) VALUES ($1, $2, $3, coalesce($4, false))
-     ON CONFLICT (id) DO UPDATE SET account_login = $2, account_type = $3, removed = false, checks_read = coalesce($4, installations.checks_read)`,
-    [inst.id, inst.account.login, inst.account.type, checks],
+    `INSERT INTO installations (id, account_login, account_type, checks_read, runner_access) VALUES ($1, $2, $3, coalesce($4, false), coalesce($5, false))
+     ON CONFLICT (id) DO UPDATE SET account_login = $2, account_type = $3, removed = false, checks_read = coalesce($4, installations.checks_read),
+       runner_access = coalesce($5, installations.runner_access)`,
+    [inst.id, inst.account.login, inst.account.type, checks, runners],
   );
 }
 

@@ -53,6 +53,16 @@ export default function Security() {
       </ul>
 
       <p><strong>Run receipts.</strong> <a href="/docs/recipes#receipts">Agent recipes</a> end with a step that posts a receipt to <code>https://cronkick.xyz/receipts</code>, signed with a GitHub Actions OIDC token made out to Cronkick. To check it, Cronkick fetches GitHub’s public signing keys from <code>token.actions.githubusercontent.com/.well-known/jwks</code> (cached for an hour). It keeps a receipt only when the token is valid and the run is one Cronkick sent in that same repository, and never stores the token.</p>
+      <H2 id="runners">Runners: the Administration permission</H2>
+      <p><a href="/docs/runners">Runners</a> need one more permission, which you accept separately: <strong>Administration: read and write</strong>. GitHub requires it to register a self-hosted runner on a repository. Without it, everything above keeps working and Runners waits.</p>
+      <p>GitHub grants it as a whole. In the repositories you selected it also allows changing settings, branch protection, webhooks, deploy keys and collaborators, and archiving or deleting the repository. Cronkick uses it for exactly two calls:</p>
+      <Terms rows={[
+        [<code key="r1">POST /repos/…/actions/runners/generate-jitconfig</code>, 'Register a one-job runner for a job with runs-on: cronkick-4vcpu. It runs one job and is removed.'],
+        [<code key="r2">DELETE /repos/…/actions/runners/…</code>, 'Remove a runner registration that never got a job.'],
+      ]} />
+      <p>Runners also use <code>POST /repos/…/actions/runs/…/cancel</code> (Actions: write) to stop a job past its time limit, and <code>GET /repos/…/actions/jobs/…</code> to close a job whose webhook was lost. Jobs come to Cronkick from GitHub’s <code>workflow_job</code> webhook.</p>
+      <p>Each job runs on a fresh DigitalOcean machine that is destroyed afterwards. The machines sit on their own private network, with no inbound access, no Cronkick credentials and no route to Cronkick’s database. Your job’s secrets reach the machine the way they reach any self-hosted runner, through GitHub, and are never stored by Cronkick. For Runners, Cronkick stores each job’s id, repository, name, branch, times and minutes, and the cache index (keys and sizes). Cache contents live in DigitalOcean Spaces, scoped to the repository.</p>
+
       <H2 id="what-it-doesnt-do">What Cronkick doesn’t do</H2>
       <p>Cronkick doesn’t read secret values, push commits or edit workflow files. It only starts workflows you marked. Those workflows run with their own secrets and permissions, exactly as they would on GitHub’s schedule, so whatever a workflow can do when it runs, it can still do when Cronkick starts it.</p>
 

@@ -2,7 +2,7 @@ import type pg from 'pg';
 import * as cmd from './commands.ts';
 import {
   accountHealth, activity, agentWorkflows, billingOf, canBuy, dailyCells, dayBounds, exceptions, installationsFor, knownZone, overview, RANGES,
-  rangesFor, rangeStats, rescueBrokeCount, rescueBySlot, rescueRuns, rescueSettings, rescueSummary, rescueWorkflows, retainedFrom, stuckRuns,
+  rangesFor, rangeStats, rescueBrokeCount, rescueBySlot, rescueRuns, rescueSettings, rescueSummary, rescueWorkflows, retainedFrom, runnerSummary, stuckRuns,
   workflowHistory, type HistoryFilter, type Installation, type Range,
 } from './data.ts';
 import { evidenceLine, installUrl, manageReposUrl } from './format.ts';
@@ -306,6 +306,10 @@ const ROUTES: [method: string, pattern: string, Handler][] = [
     { url: unwrap(await cmd.startCheckout(d.db, inst.id, (await body(req)).interval, track)) }
   ))],
   ['POST', 'installations/:i/portal', inInstall(async ({ d, inst, track }) => ({ url: unwrap(await cmd.billingPortal(d.db, inst.id, track)) }))],
+
+  ['GET', 'installations/:i/runners', inInstall(async ({ d, inst, now }) => ({ ...await runnerSummary(d.db, inst.id, now), approveUrl: manageReposUrl(inst) }))],
+  ['POST', 'installations/:i/runners/checkout', inInstall(async ({ d, inst, track }) => ({ url: unwrap(await cmd.startRunnerCheckout(d.db, inst.id, track)) }))],
+  ['POST', 'installations/:i/runners/portal', inInstall(async ({ d, inst, track }) => ({ url: unwrap(await cmd.runnerPortal(d.db, inst.id, track)) }))],
 ];
 
 function match(pattern: string, parts: string[]): string[] | null {

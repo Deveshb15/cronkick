@@ -60,9 +60,9 @@ github.com → your avatar → **Settings → Developer settings → GitHub Apps
 | Webhook → Active | on |
 | Webhook URL | `https://cronkick.xyz/webhooks` |
 | Webhook secret | output of `openssl rand -hex 32` → `GITHUB_WEBHOOK_SECRET` |
-| Repository permissions | **Actions: Read and write**, **Checks: Read-only** (Rescue reads GitHub's error messages on failed jobs), **Contents: Read-only**, Metadata: Read-only (automatic) |
+| Repository permissions | **Actions: Read and write**, **Checks: Read-only** (Rescue reads GitHub's error messages on failed jobs), **Contents: Read-only**, Metadata: Read-only (automatic), **Administration: Read and write** (Runners only; see §9) |
 | Account permissions | none |
-| Subscribe to events | **Push**, **Workflow run** (`installation` events are always sent) |
+| Subscribe to events | **Push**, **Workflow run**, **Workflow job** (Runners; see §9) (`installation` events are always sent) |
 | Where can this GitHub App be installed? | **Any account** |
 
 After **Create GitHub App**:
@@ -197,3 +197,27 @@ Nothing in the code is DigitalOcean-specific.
 2. App → the `Dockerfile` on ECS Fargate (2+ tasks behind an ALB; autoscaling optional). Env vars from Secrets Manager.
 3. Point the Cloudflare record at the ALB. The GitHub App URLs don't change if the domain stays.
 4. Delete the DO resources: `doctl compute load-balancer delete`, `droplet delete`, `databases delete`, `certificate delete`, `firewall delete`.
+
+## 9. Runners
+
+Hosted runners on DigitalOcean droplets (plan: `docs/plans/2026-12-03-001-feat-cronkick-runners-plan.md`). Off until `RUNNERS=on`.
+
+**Where:** `c-4` (4 dedicated vCPU, 8 GB) in **nyc1**: `c-4` isn't sold in nyc3. Runner droplets are tagged `cronkick-runner`; the database only trusts the `cronkick` tag, so they can't reach it.
+
+**One-time setup**
+1. Firewall for runner droplets: no inbound, all outbound. (Done: `cronkick-runner-fw`.)
+   `doctl compute tag create cronkick-runner && doctl compute firewall create --name cronkick-runner-fw --tag-names cronkick-runner --outbound-rules "protocol:tcp,ports:all,address:0.0.0.0/0 protocol:udp,ports:all,address:0.0.0.0/0 protocol:icmp,address:0.0.0.0/0"`
+2. VPC for runners in nyc1 (`doctl vpcs create --name cronkick-runners --region nyc1`) → `RUNNER_VPC`.
+3. Image: `runner-image/build.sh <ssh-key-id>` prints a snapshot id → `RUNNER_IMAGE`. Rebuild monthly for new runner versions.
+4. Spaces bucket for the dependency cache (nyc3) and a Spaces key → `RUNNER_SPACES_BUCKET`, `RUNNER_SPACES_KEY`, `RUNNER_SPACES_SECRET`.
+5. Dodo: a usage-based product "Runner minutes" with a meter on event `runner.minutes`, summing `minutes`, $0.006 per unit, **no free threshold** (Cronkick counts the 1,000 free minutes itself) → `DODO_PRODUCT_RUNNER_MINUTES`.
+6. Ask DigitalOcean to raise the droplet limit (15 by default, 5 used by other droplets). `RUNNER_MAX` must stay below what's left.
+
+**Env** (`/etc/cronkick/env`, both servers): `RUNNERS=on`, `RUNNER_DO_TOKEN` (a token scoped to droplets), `RUNNER_IMAGE`, `RUNNER_SSH_KEY` (a key id; without one DigitalOcean emails a root password per droplet), `RUNNER_VPC`, optional `RUNNER_REGION` (nyc1), `RUNNER_SIZE` (c-4), `RUNNER_POOL` (droplets kept ready, default 1, about $90/month each), `RUNNER_MAX` (default 10), and the Spaces and Dodo values above.
+
+**Rollout order**
+1. Deploy the code with `RUNNERS` unset. The `workflow_job` handler and agent routes are live but nothing uses them.
+2. In the GitHub App settings, add Administration: Read and write and the Workflow job event. Every install gets an approval prompt; until accepted, only Runners is affected.
+3. Set the env and restart (`systemctl restart cronkick`).
+
+**Costs to watch:** idle pool droplets, and droplets that a crash left running (the pool loop destroys tagged droplets it doesn't know after 10 minutes).

@@ -1,0 +1,21 @@
+name: Cronkick cache
+description: Drop-in for actions/cache on Cronkick Runners. Caches live next to the runners, scoped to your repo and branch.
+inputs:
+  path:
+    description: Files and folders to cache, one per line (~ works).
+    required: true
+  key:
+    description: The cache key. Keys are immutable, like actions/cache.
+    required: true
+  restore-keys:
+    description: Key prefixes to fall back to, one per line, tried in order.
+    required: false
+    default: ''
+outputs:
+  cache-hit:
+    description: "'true' when the exact key was restored."
+runs:
+  using: node20
+  main: main.mjs
+  post: post.mjs
+  post-if: success()

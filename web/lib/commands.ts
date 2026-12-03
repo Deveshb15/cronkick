@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { checkoutUrl, portalUrl, type Interval } from './billing.ts';
+import { checkoutUrl, portalUrl, runnerCheckoutUrl, type Interval } from './billing.ts';
 import { billingOf, canBuy, installationsFor, setAlertEmail, setDismissed, setRescueMode, setWorkflowRescue, type RescueMode } from './data.ts';
 import { isPaid, paidPlanFor } from '../../src/plans.ts';
 
@@ -69,5 +69,24 @@ export async function billingPortal(db: pg.Pool, id: number, track: Track): Prom
   if (!customer) return no('no_customer', 'This account has no subscription to manage.');
   const url = await portalUrl(customer, id);
   await track('billing_portal_opened');
+  return ok(url);
+}
+
+/** Checkout for Runner minutes. Not while a runner subscription is live: that is the runner billing portal. */
+export async function startRunnerCheckout(db: pg.Pool, id: number, track: Track): Promise<Result<string>> {
+  const [inst] = await installationsFor(db, [id]);
+  const { rows: [r] } = await db.query('SELECT runner_subscription_status AS status FROM installations WHERE id = $1', [id]);
+  if (!inst || ['active', 'past_due', 'on_hold', 'paused'].includes(r?.status ?? '')) return no('not_allowed', 'Runner billing is already set up; use the runner billing portal.');
+  const url = await runnerCheckoutUrl(inst);
+  await track('runner_checkout_started');
+  return ok(url);
+}
+
+/** Dodo's portal for the Runner minutes subscription. */
+export async function runnerPortal(db: pg.Pool, id: number, track: Track): Promise<Result<string>> {
+  const { rows: [r] } = await db.query('SELECT runner_customer_id AS customer FROM installations WHERE id = $1', [id]);
+  if (!r?.customer) return no('no_customer', 'This account has no runner billing to manage.');
+  const url = await portalUrl(r.customer, id, 'runners');
+  await track('runner_portal_opened');
   return ok(url);
 }

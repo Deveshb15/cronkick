@@ -34,13 +34,21 @@ export interface GitHub {
   listJobs(installationId: number, repo: string, runId: number, attempt: number): Promise<{ jobs: Job[]; rateRemaining: number | null }>;
   /** A job's check-run annotations: GitHub's own error text. Null without Checks: read (403), so callers use metadata only. */
   listAnnotations(installationId: number, repo: string, checkRunId: number): Promise<Annotation[] | null>;
-  getRun(installationId: number, repo: string, runId: number): Promise<{ status: string; conclusion: string | null; runAttempt: number; headSha: string }>;
+  getRun(installationId: number, repo: string, runId: number): Promise<{ status: string; conclusion: string | null; runAttempt: number; headSha: string; event?: string; headRepoId?: number | null }>;
   /** Runs that ended in failure, created at or after `since` (Rescue's hourly check for lost webhooks). */
   listFailedRuns(installationId: number, repo: string, since: Date): Promise<FailedRun[]>;
   /** Rescue's one re-run of a run's failed jobs (and their dependents). Like dispatch: never throws for HTTP errors; RerunTimeout on no answer. */
   rerunFailedJobs(installationId: number, repo: string, runId: number): Promise<DispatchResult>;
   /** Whether githubstatus.com lists an unresolved incident touching Actions. False when it can't tell. */
   actionsIncident(): Promise<boolean>;
+  /** Runners: register a one-job runner on a repo. `status` without a config means GitHub refused (403: no Administration access). */
+  generateJitConfig(installationId: number, repo: string, name: string, labels: string[]): Promise<{ status: number; runnerId?: number; config?: string }>;
+  /** Runners: remove a runner registration that never ran a job. A 404 (already gone) is fine. */
+  deleteRunner(installationId: number, repo: string, runnerId: number): Promise<void>;
+  /** Runners: cancel a run whose job hit a limit. */
+  cancelRun(installationId: number, repo: string, runId: number): Promise<void>;
+  /** Runners: one job's state, for runs whose completed webhook never arrived. */
+  getJob(installationId: number, repo: string, jobId: number): Promise<{ status: string; startedAt: Date | null; completedAt: Date | null; runnerName: string | null }>;
 }
 
 export class DispatchTimeout extends Error {}
@@ -157,7 +165,7 @@ export function realGitHub(app: App): GitHub {
     async getRun(id, repo, runId) {
       const o = await kit(id);
       const { data: r } = await o.request('GET /repos/{owner}/{repo}/actions/runs/{run_id}', { ...split(repo), run_id: runId, ...read() });
-      return { status: r.status ?? '', conclusion: r.conclusion ?? null, runAttempt: r.run_attempt ?? 1, headSha: r.head_sha };
+      return { status: r.status ?? '', conclusion: r.conclusion ?? null, runAttempt: r.run_attempt ?? 1, headSha: r.head_sha, event: r.event, headRepoId: r.head_repository ? Number(r.head_repository.id) : null };
     },
     async listFailedRuns(id, repo, since) {
       const o = await kit(id);
@@ -198,6 +206,39 @@ export function realGitHub(app: App): GitHub {
       } catch (e: any) {
         return httpFailure(e, RerunTimeout);
       }
+    },
+    async generateJitConfig(id, repo, name, labels) {
+      const o = await kit(id);
+      try {
+        const res = await o.request('POST /repos/{owner}/{repo}/actions/runners/generate-jitconfig', {
+          ...split(repo), name, runner_group_id: 1, labels, work_folder: '_work', ...read(),
+        });
+        return { status: res.status, runnerId: res.data.runner.id, config: res.data.encoded_jit_config };
+      } catch (e: any) {
+        if (typeof e.status === 'number' && e.status < 500) return { status: e.status };
+        throw e;
+      }
+    },
+    async deleteRunner(id, repo, runnerId) {
+      const o = await kit(id);
+      try {
+        await o.request('DELETE /repos/{owner}/{repo}/actions/runners/{runner_id}', { ...split(repo), runner_id: runnerId, ...read() });
+      } catch (e: any) {
+        if (e.status !== 404) throw e;
+      }
+    },
+    async cancelRun(id, repo, runId) {
+      const o = await kit(id);
+      try {
+        await o.request('POST /repos/{owner}/{repo}/actions/runs/{run_id}/cancel', { ...split(repo), run_id: runId, ...read() });
+      } catch (e: any) {
+        if (e.status !== 409) throw e; // 409: the run already finished
+      }
+    },
+    async getJob(id, repo, jobId) {
+      const o = await kit(id);
+      const { data: j } = await o.request('GET /repos/{owner}/{repo}/actions/jobs/{job_id}', { ...split(repo), job_id: jobId, ...read() });
+      return { status: j.status, startedAt: toDate(j.started_at), completedAt: toDate(j.completed_at), runnerName: j.runner_name ?? null };
     },
     async actionsIncident() {
       try {

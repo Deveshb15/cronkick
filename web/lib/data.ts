@@ -1,3 +1,4 @@
+import { FREE_MINUTES as FREE_RUNNER_MINUTES, LABEL as RUNNER_LABEL, LIMITS as RUNNER_LIMITS, RUNNER_PRICE } from '../../src/runners/limits.ts';
 import type pg from 'pg';
 import { isPaid, PLANS, type PlanName } from '../../src/plans.ts';
 import { nextDue } from '../../src/slots.ts';
@@ -672,4 +673,31 @@ export async function agentWorkflows(db: pg.Pool, installationId: number): Promi
     id: Number(r.id), name: r.name, path: r.path, agent: r.agent, repo: r.repo, receipt: r.receipt ?? null,
     receiptAt: r.receipt_at ? new Date(r.receipt_at).toISOString() : null,
   }));
+}
+
+export type RunnerJob = { id: number; repo: string; name: string; state: string; reason: string | null; queuedAt: Date; startedAt: Date | null; completedAt: Date | null; minutes: number | null };
+/** Runners for one installation this month: access, subscription, free and metered minutes, cost, and recent jobs. */
+export async function runnerSummary(db: pg.Pool, id: number, now: Date) {
+  const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const [{ rows: [i] }, { rows: [u] }, { rows: jobs }] = await Promise.all([
+    db.query(`SELECT runner_access, runner_suspended_at, runner_subscription_status, runner_customer_id FROM installations WHERE id = $1`, [id]),
+    db.query(`SELECT coalesce(sum(free_minutes), 0)::int AS free, coalesce(sum(metered_minutes), 0)::int AS metered,
+                     count(*) FILTER (WHERE state = 'running')::int AS running
+                FROM runner_jobs WHERE installation_id = $1 AND (completed_at >= $2 OR state = 'running')`, [id, month]),
+    db.query(`SELECT id, repo_full_name AS repo, name, state, reason, queued_at AS "queuedAt", started_at AS "startedAt", completed_at AS "completedAt", minutes
+                FROM runner_jobs WHERE installation_id = $1 ORDER BY queued_at DESC LIMIT 50`, [id]),
+  ]);
+  const paid = ['active', 'past_due'].includes(i?.runner_subscription_status ?? '');
+  return {
+    label: RUNNER_LABEL,
+    access: !!i?.runner_access,
+    suspended: !!i?.runner_suspended_at,
+    subscription: i?.runner_subscription_status ?? null,
+    paid,
+    hasPortal: !!i?.runner_customer_id,
+    limits: RUNNER_LIMITS[paid ? 'paid' : 'free'],
+    month: { freeMinutes: FREE_RUNNER_MINUTES, freeUsed: u.free, freeLeft: Math.max(0, FREE_RUNNER_MINUTES - u.free), meteredMinutes: u.metered, cost: Math.round(u.metered * RUNNER_PRICE * 100) / 100 },
+    running: u.running,
+    jobs: jobs as RunnerJob[],
+  };
 }

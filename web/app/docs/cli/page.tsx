@@ -28,6 +28,7 @@ export default function Cli() {
         [<code key="f">runs [workflow] [--filter …] [--before …] [--after …] [--day …]</code>, 'Recent runs across the account, or one workflow’s history, a page at a time.'],
         [<code key="g">workflow &lt;workflow&gt; [--range 24h|7d|30d|90d]</code>, 'One workflow: schedules, fixes it needs, delay stats, and the switch from schedule: if it’s still on GitHub’s schedule.'],
         [<code key="h">switch hide|show &lt;workflow&gt;</code>, 'Keep a workflow on GitHub’s schedule, or list it again.'],
+        [<code key="rn">runners · runners checkout · runners portal</code>, 'Runners: access, minutes used and left, cost, recent jobs and why any wait; add a card; runner billing.'],
         [<code key="i">rescue [--all] · rescue mode off|shadow|rerun · rescue enable|disable &lt;workflow&gt;</code>, 'Rescue’s findings and settings.'],
         [<code key="j">recipes · recipe &lt;slug&gt; [--write]</code>, 'Agent workflows in the account, the recipe catalog, and a recipe’s workflow file (--write saves it to .github/workflows).'],
         [<code key="k">settings · settings alert-email &lt;email&gt;</code>, 'Alert email, plan and usage.'],

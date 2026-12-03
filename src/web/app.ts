@@ -4,10 +4,12 @@ import { bodyLimit } from 'hono/body-limit';
 import type { Deps } from '../deps.ts';
 import { handleDodoWebhook, type BillingConfig } from '../billing.ts';
 import { handleEvent, verifySignature } from '../webhooks.ts';
+import { agentDone, agentHeartbeat, agentWork } from '../runners/runners.ts';
+import { cacheCommit, cacheRestore, cacheSave, type Spaces } from '../runners/cache.ts';
 import { BadToken, jwksCache, MAX_BODY, storeReceipt, verifyActionsOidc, type KeySource } from '../receipts.ts';
 
 /** The worker's HTTP surface: GitHub webhooks and the health check. Pages live in the Next app (web/). */
-export function webApp(deps: Deps, opts: { webhookSecret: string; billing: BillingConfig; oidcKeys?: KeySource }) {
+export function webApp(deps: Deps, opts: { webhookSecret: string; billing: BillingConfig; oidcKeys?: KeySource; spaces?: Spaces | null }) {
   const app = new Hono();
   const oidcKeys = opts.oidcKeys ?? jwksCache();
 
@@ -79,6 +81,31 @@ export function webApp(deps: Deps, opts: { webhookSecret: string; billing: Billi
     const status = await storeReceipt(deps.db, claims, await c.req.text());
     return status === 204 ? c.body(null, 204) : c.text(status === 400 ? 'bad receipt' : 'no matching run', status);
   });
+
+  // Runners: the agent on each runner droplet. Its secret is the only credential; nothing else on the droplet can reach these.
+  const agentAuth = (h: string | undefined) => /^Bearer\s+([0-9a-f]{64})$/i.exec(h ?? '')?.[1];
+  const agent = (fn: (secret: string, body: any) => Promise<{ status: number; body?: unknown }>) =>
+    [bodyLimit({ maxSize: 16_384, onError: (c) => c.text('body too large', 400) }), async (c: any) => {
+      const secret = agentAuth(c.req.header('authorization'));
+      if (!secret) return c.text('missing token', 401);
+      const body = await c.req.json().catch(() => ({}));
+      const r = await fn(secret, body);
+      return r.body === undefined ? c.body(null, r.status) : c.json(r.body, r.status);
+    }] as const;
+  app.post('/runners/agent/work', ...agent((s) => agentWork(deps, s)));
+  app.post('/runners/agent/heartbeat', ...agent((s, b) => agentHeartbeat(deps, s, {
+    cpu: Number(b.cpu) || 0, procs: Array.isArray(b.procs) ? b.procs.slice(0, 50).map(String) : [], ports: Array.isArray(b.ports) ? b.ports.slice(0, 500).map(Number) : [],
+  })));
+  app.post('/runners/agent/done', ...agent((s) => agentDone(deps, s)));
+  // The cronkick/cache action, from inside the job. Scoped to the job's repo and branch by the droplet it runs on.
+  const spaces = opts.spaces;
+  if (spaces) {
+    app.post('/runners/agent/cache/restore', ...agent((s, b) => cacheRestore(deps, spaces, s, {
+      key: String(b.key ?? ''), restoreKeys: Array.isArray(b.restoreKeys) ? b.restoreKeys.slice(0, 20).map(String).filter(Boolean) : [],
+    })));
+    app.post('/runners/agent/cache/save', ...agent((s, b) => cacheSave(deps, spaces, s, { key: String(b.key ?? ''), size: Number(b.size) })));
+    app.post('/runners/agent/cache/commit', ...agent((s, b) => cacheCommit(deps, s, { key: String(b.key ?? '') })));
+  }
 
   return app;
 }

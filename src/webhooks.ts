@@ -4,6 +4,7 @@ import { linkRun } from './runs.ts';
 import { onRunCompleted } from './rescue.ts';
 import { identifyInstallation, track } from './posthog.ts';
 import { recordScheduledRun } from './schedule-watch.ts';
+import { onWorkflowJob } from './runners/runners.ts';
 import { pauseRepos, setInstallationState, syncInstallation, syncRepo, upsertInstallation } from './sync.ts';
 
 /** X-Hub-Signature-256 check over the raw body (R1). */
@@ -56,6 +57,9 @@ export async function handleEvent(deps: Deps, event: string, p: any): Promise<vo
       else await linkRun(deps.db, p.workflow_run);
       // After linkRun, so a run it just matched to a slot is queued with that slot. Database only: no GitHub calls here.
       if (p.action === 'completed' && installationId && p.repository?.id) await onRunCompleted(deps.db, installationId, p.repository.id, p.workflow_run, deps.now());
+      return;
+    case 'workflow_job': // Runners: only jobs with runs-on: cronkick-4vcpu
+      await onWorkflowJob(deps, p);
       return;
   }
 }
